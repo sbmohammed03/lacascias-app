@@ -17,7 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { mockOrders } from "@/lib/data";
+import { useOrders } from "@/lib/orders-context";
 import { Order } from "@/lib/types";
 
 function formatDate(dateStr: string) {
@@ -231,14 +231,15 @@ function KitchenOrderCard({
 }
 
 export default function KitchenPage() {
-  const activeOrders = mockOrders.filter(
+  const { orders } = useOrders();
+  const activeOrders = orders.filter(
     (o) => !["completed", "cancelled"].includes(o.status)
   );
 
   const [itemStates, setItemStates] = useState<Record<string, PrepStatus>>(
     () => {
       const init: Record<string, PrepStatus> = {};
-      mockOrders.forEach((order) => {
+      orders.forEach((order) => {
         order.items.forEach((_, i) => {
           const key = `${order.id}-${i}`;
           if (order.status === "in_preparation") {
@@ -265,11 +266,24 @@ export default function KitchenPage() {
     });
   };
 
-  const sorted = [...activeOrders].sort(
-    (a, b) =>
+  const sortedOrders = activeOrders.sort((a, b) => {
+    // Live orders (not mock) should sort above by creation time
+    const aIsLive = a.id.startsWith("live-");
+    const bIsLive = b.id.startsWith("live-");
+    if (aIsLive && !bIsLive) return -1;
+    if (!aIsLive && bIsLive) return 1;
+    
+    // If both are live or both are mock, sort by date
+    if (aIsLive && bIsLive) {
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    }
+    
+    // For mock orders, sort by event date
+    return (
       new Date(a.eventDetails.date).getTime() -
       new Date(b.eventDetails.date).getTime()
-  );
+    );
+  });
 
   const totalItems = activeOrders.reduce((sum, o) => sum + o.items.length, 0);
   const doneItems = Object.values(itemStates).filter((s) => s === "done").length;
@@ -327,7 +341,7 @@ export default function KitchenPage() {
       </div>
 
       <div className="p-5 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-        {sorted.map((order) => (
+        {sortedOrders.map((order) => (
           <KitchenOrderCard
             key={order.id}
             order={order}
@@ -335,7 +349,7 @@ export default function KitchenPage() {
             onToggle={toggle}
           />
         ))}
-        {sorted.length === 0 && (
+        {sortedOrders.length === 0 && (
           <div className="col-span-full text-center py-16 text-muted-foreground">
             <ChefHat className="w-10 h-10 mx-auto mb-3 opacity-30" />
             <p>No active orders to prep right now.</p>

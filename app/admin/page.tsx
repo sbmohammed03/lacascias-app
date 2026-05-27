@@ -1,3 +1,6 @@
+"use client";
+
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   ClipboardList,
@@ -14,7 +17,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { mockOrders } from "@/lib/data";
+import { useOrders } from "@/lib/orders-context";
+import { useToast } from "@/lib/toast-context";
 import { Order, OrderStatus } from "@/lib/types";
 
 const statusConfig: Record<
@@ -133,12 +137,31 @@ function OrderRow({ order }: { order: Order }) {
 }
 
 export default function AdminDashboard() {
-  const active = mockOrders.filter(
+  const { orders, recentOrderId, clearRecentOrderId } = useOrders();
+  const { addToast } = useToast();
+  const [shownToast, setShownToast] = useState(false);
+
+  // Show toast when a new order arrives
+  useEffect(() => {
+    if (recentOrderId && !shownToast) {
+      const recentOrder = orders.find((o) => o.id === recentOrderId);
+      if (recentOrder) {
+        addToast(
+          `📩 New catering order received: ${recentOrder.eventDetails.eventName}`,
+          "success",
+          6000
+        );
+        setShownToast(true);
+        clearRecentOrderId();
+      }
+    }
+  }, [recentOrderId, orders, shownToast, addToast, clearRecentOrderId]);
+
+  const active = orders.filter(
     (o) => !["completed", "cancelled"].includes(o.status)
   );
-  const today = mockOrders.filter((o) => o.eventDetails.date === "2024-06-01");
   const alertOrders = active.filter((o) => o.allergyAlerts.length > 0);
-  const totalRevenue = mockOrders
+  const totalRevenue = orders
     .filter((o) => o.status !== "cancelled")
     .reduce((sum, o) => sum + o.total, 0);
 
@@ -148,12 +171,6 @@ export default function AdminDashboard() {
       value: active.length,
       icon: ClipboardList,
       color: "text-blue-600 bg-blue-100",
-    },
-    {
-      label: "Today's Events",
-      value: today.length,
-      icon: Clock,
-      color: "text-orange-600 bg-orange-100",
     },
     {
       label: "Allergy Alerts",
@@ -167,17 +184,22 @@ export default function AdminDashboard() {
       icon: TrendingUp,
       color: "text-green-600 bg-green-100",
     },
+    {
+      label: "Pending Review",
+      value: orders.filter((o) => o.status === "pending").length,
+      icon: Clock,
+      color: "text-orange-600 bg-orange-100",
+    },
   ];
 
-  const upcoming = mockOrders
+  const upcoming = orders
     .filter((o) => !["completed", "cancelled"].includes(o.status))
     .sort(
       (a, b) =>
-        new Date(a.eventDetails.date).getTime() -
-        new Date(b.eventDetails.date).getTime()
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
 
-  const statusCounts = mockOrders.reduce(
+  const statusCounts = orders.reduce(
     (acc, o) => {
       acc[o.status] = (acc[o.status] || 0) + 1;
       return acc;

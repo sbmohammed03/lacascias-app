@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { getOrderById } from "@/lib/data";
+import { useOrders } from "@/lib/orders-context";
 import { OrderStatus } from "@/lib/types";
 
 const statusConfig: Record<
@@ -88,11 +88,19 @@ function formatTime(t: string) {
 
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const order = getOrderById(id);
+  const { orders, updateOrderStatus } = useOrders();
+  const order = orders.find((o) => o.id === id);
 
   const [currentStatus, setCurrentStatus] = useState<OrderStatus>(
     order?.status ?? "pending"
   );
+
+  const handleStatusChange = (newStatus: OrderStatus) => {
+    setCurrentStatus(newStatus);
+    if (order) {
+      updateOrderStatus(order.id, newStatus);
+    }
+  };
 
   if (!order) {
     return (
@@ -195,7 +203,7 @@ export default function OrderDetailPage() {
             </span>
             {nextStatus && nextCfg && (
               <Button
-                onClick={() => setCurrentStatus(nextStatus)}
+                onClick={() => handleStatusChange(nextStatus)}
                 size="sm"
                 className="gap-1.5"
               >

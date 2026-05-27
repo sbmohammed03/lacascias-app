@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Playfair_Display, Lato } from "next/font/google";
 import "./globals.css";
-import { CartProvider } from "@/lib/cart-context";
+import { Providers } from "./providers";
 
 const playfair = Playfair_Display({
   variable: "--font-heading",
@@ -33,8 +33,9 @@ export default function RootLayout({
       className={`${playfair.variable} ${lato.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <CartProvider>{children}</CartProvider>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
 }
+

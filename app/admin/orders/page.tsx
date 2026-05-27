@@ -12,11 +12,12 @@ import {
   Truck,
   Package,
   Users,
+  Zap,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { mockOrders } from "@/lib/data";
+import { useOrders } from "@/lib/orders-context";
 import { Order, OrderStatus } from "@/lib/types";
 
 const statusConfig: Record<
@@ -80,29 +81,36 @@ function formatTime(t: string) {
   return `${hour}:${m.toString().padStart(2, "0")} ${period}`;
 }
 
-function OrderCard({ order }: { order: Order }) {
+function OrderCard({ order, isLive }: { order: Order; isLive?: boolean }) {
   const cfg = statusConfig[order.status];
   const hasAllergens = order.allergyAlerts.length > 0;
 
   return (
     <Link href={`/admin/orders/${order.id}`}>
-      <Card className="border-border hover:border-primary/30 card-hover cursor-pointer">
+      <Card className={`border-border hover:border-primary/30 card-hover cursor-pointer ${
+        isLive ? "border-primary/50 bg-primary/5" : ""
+      }`}>
         <CardContent className="p-5">
           <div className="flex items-start justify-between gap-3 mb-3">
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-2">
                 <h3 className="font-semibold text-foreground">
                   {order.eventDetails.eventName}
                 </h3>
+                {isLive && (
+                  <Badge className="text-xs bg-blue-100 text-blue-800 border-blue-300 flex items-center gap-1 gap-1">
+                    <Zap className="w-2.5 h-2.5" /> Live
+                  </Badge>
+                )}
                 {hasAllergens && (
-                  <AlertCircle className="w-4 h-4 text-amber-500" />
+                  <AlertCircle className="w-4 h-4 text-amber-500 flex-shrink-0" />
                 )}
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground">
                 #{order.orderNumber} · {order.eventDetails.contactName}
               </p>
             </div>
-            <div className="flex flex-col items-end gap-1.5">
+            <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${cfg.color}`}
               >
@@ -138,7 +146,7 @@ function OrderCard({ order }: { order: Order }) {
           </div>
 
           {hasAllergens && (
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap mb-3">
               <span className="text-xs text-amber-700 font-medium">
                 Allergens:
               </span>
@@ -153,7 +161,7 @@ function OrderCard({ order }: { order: Order }) {
             </div>
           )}
 
-          <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
+          <div className="flex items-center justify-between pt-3 border-t border-border">
             <span className="text-xs text-muted-foreground">
               {order.items.length} item type{order.items.length !== 1 ? "s" : ""}
             </span>
@@ -168,10 +176,11 @@ function OrderCard({ order }: { order: Order }) {
 }
 
 export default function OrdersPage() {
+  const { orders } = useOrders();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  const filtered = mockOrders.filter((o) => {
+  const filtered = orders.filter((o) => {
     const matchesSearch =
       !search ||
       o.eventDetails.eventName.toLowerCase().includes(search.toLowerCase()) ||
@@ -182,11 +191,25 @@ export default function OrdersPage() {
     return matchesSearch && matchesStatus;
   });
 
-  const sorted = [...filtered].sort(
-    (a, b) =>
+  // Sort by creation date (newest first), then by event date
+  const sorted = [...filtered].sort((a, b) => {
+    // Live orders (not mock) should sort above by creation time
+    const aIsLive = a.id.startsWith("live-");
+    const bIsLive = b.id.startsWith("live-");
+    if (aIsLive && !bIsLive) return -1;
+    if (!aIsLive && bIsLive) return 1;
+    
+    // If both are live or both are mock, sort by creation date (newest first)
+    if (aIsLive && bIsLive) {
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    }
+    
+    // For mock orders, sort by event date
+    return (
       new Date(a.eventDetails.date).getTime() -
       new Date(b.eventDetails.date).getTime()
-  );
+    );
+  });
 
   return (
     <div className="flex-1 p-6 overflow-auto">
@@ -195,7 +218,7 @@ export default function OrdersPage() {
           Catering Orders
         </h1>
         <p className="text-muted-foreground text-sm">
-          {mockOrders.length} total orders · {mockOrders.filter((o) => !["completed","cancelled"].includes(o.status)).length} active
+          {orders.length} total orders · {orders.filter((o) => !["completed","cancelled"].includes(o.status)).length} active
         </p>
       </div>
 
@@ -236,7 +259,7 @@ export default function OrdersPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {sorted.map((order) => (
-            <OrderCard key={order.id} order={order} />
+            <OrderCard key={order.id} order={order} isLive={order.id.startsWith("live-")} />
           ))}
         </div>
       )}

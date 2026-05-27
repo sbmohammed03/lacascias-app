@@ -13,7 +13,9 @@ import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Nav } from "@/components/nav";
 import { useCart } from "@/lib/cart-context";
-import { ServiceType } from "@/lib/types";
+import { useOrders } from "@/lib/orders-context";
+import { useToast } from "@/lib/toast-context";
+import { ServiceType, Order } from "@/lib/types";
 
 const TIME_SLOTS = [
   "08:00", "08:30", "09:00", "09:30", "10:00", "10:30",
@@ -31,7 +33,9 @@ function formatTime(t: string) {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, subtotal, tax, total, setEventDetails, clearCart } = useCart();
+  const { items, subtotal, tax, total, setEventDetails, clearCart, eventDetails } = useCart();
+  const { addOrder } = useOrders();
+  const { addToast } = useToast();
 
   const [serviceType, setServiceType] = useState<ServiceType>("pickup");
   const [form, setForm] = useState({
@@ -73,21 +77,95 @@ export default function CheckoutPage() {
       return;
     }
     setSubmitting(true);
-    setEventDetails({
-      eventName: form.eventName,
-      date: form.date,
-      time: form.time,
-      serviceType,
-      guestCount: Number(form.guestCount),
-      contactName: form.contactName,
-      contactEmail: form.contactEmail,
-      contactPhone: form.contactPhone,
-      deliveryAddress: form.deliveryAddress,
-      allergyNotes: form.allergyNotes,
-      specialNotes: form.specialNotes,
-    });
-    await new Promise((r) => setTimeout(r, 800));
-    router.push("/confirmation");
+
+    try {
+      // Create the Order object
+      const orderId = `live-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const orderNumber = `LC-${new Date().getFullYear()}-${Math.floor(Math.random() * 9000 + 1000)}`;
+
+      // Extract allergens from items
+      const allergyAlerts = Array.from(
+        new Set(items.flatMap((i) => i.menuItem.allergens))
+      );
+
+      // Create order items
+      const orderItems = items.map((item) => {
+        const tray = item.menuItem.trays.find((t) => t.size === item.traySize);
+        if (!tray) throw new Error("Invalid tray size");
+        return {
+          menuItemId: item.menuItem.id,
+          menuItemName: item.menuItem.name,
+          traySize: item.traySize,
+          trayLabel: tray.label,
+          quantity: item.quantity,
+          unitPrice: tray.price,
+          servings: tray.servings,
+        };
+      });
+
+      // Create the full order
+      const order: Order = {
+        id: orderId,
+        orderNumber,
+        createdAt: new Date().toISOString(),
+        status: "pending",
+        eventDetails: {
+          eventName: form.eventName,
+          date: form.date,
+          time: form.time,
+          serviceType,
+          guestCount: Number(form.guestCount),
+          contactName: form.contactName,
+          contactEmail: form.contactEmail,
+          contactPhone: form.contactPhone,
+          deliveryAddress: form.deliveryAddress,
+          allergyNotes: form.allergyNotes,
+          specialNotes: form.specialNotes,
+        },
+        items: orderItems,
+        subtotal,
+        tax,
+        total,
+        allergyAlerts,
+        prepNotes: form.allergyNotes || form.specialNotes || "",
+      };
+
+      // Store the order
+      addOrder(order);
+
+      // Show toast notification
+      addToast(
+        `✓ Order ${order.orderNumber} submitted! Check admin dashboard.`,
+        "success",
+        5000
+      );
+
+      // Update cart context
+      setEventDetails({
+        eventName: form.eventName,
+        date: form.date,
+        time: form.time,
+        serviceType,
+        guestCount: Number(form.guestCount),
+        contactName: form.contactName,
+        contactEmail: form.contactEmail,
+        contactPhone: form.contactPhone,
+        deliveryAddress: form.deliveryAddress,
+        allergyNotes: form.allergyNotes,
+        specialNotes: form.specialNotes,
+      });
+
+      // Wait a moment for animation
+      await new Promise((r) => setTimeout(r, 800));
+
+      // Clear cart and redirect
+      clearCart();
+      router.push("/confirmation");
+    } catch (error) {
+      console.error("Order submission error:", error);
+      addToast("Error submitting order. Please try again.", "error");
+      setSubmitting(false);
+    }
   };
 
   const allAllergens = Array.from(new Set(items.flatMap((i) => i.menuItem.allergens)));
