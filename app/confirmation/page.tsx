@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { CheckCircle, Calendar, Clock, MapPin, Users, Mail, Phone, ArrowRight, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Nav } from "@/components/nav";
-import { useCart } from "@/lib/cart-context";
+import { useOrders } from "@/lib/orders-context";
 
 function formatDate(dateStr: string) {
   if (!dateStr) return "—";
@@ -24,19 +23,50 @@ function formatTime(t: string) {
   return `${hour}:${m.toString().padStart(2, "0")} ${period}`;
 }
 
-const orderNumber = `LC-${new Date().getFullYear()}-${Math.floor(Math.random() * 9000 + 1000)}`;
+function emojiForItem(id: string) {
+  const map: Record<string, string> = {
+    "custom-sheet-cake": "🎂",
+    "italian-cookie-tray": "🍪",
+    "assorted-pastry-tray": "🧁",
+    "cannoli-tray": "🥐",
+    "antipasto-platter": "🫒",
+    "cold-cut-platter": "🍖",
+    "garden-salad": "🥗",
+    "baked-ziti": "🫕",
+    "meatball-tray": "🍝",
+  };
+  return map[id] ?? "🍽️";
+}
 
 export default function ConfirmationPage() {
-  const { items, eventDetails, subtotal, tax, total, clearCart } = useCart();
-  const cleared = useRef(false);
+  const { orders, recentOrderId } = useOrders();
+  const order = recentOrderId ? orders.find((o) => o.id === recentOrderId) : undefined;
 
-  useEffect(() => {
-    if (!cleared.current) {
-      cleared.current = true;
-    }
-  }, []);
+  if (!order) {
+    return (
+      <div className="flex flex-col min-h-screen">
+        <Nav />
+        <main className="flex-1 flex flex-col items-center justify-center text-center px-4 py-20">
+          <div className="max-w-md">
+            <div className="text-6xl mb-4">🧁</div>
+            <h1 className="font-heading text-3xl font-bold text-foreground mb-3">
+              Order confirmation not found
+            </h1>
+            <p className="text-muted-foreground mb-6">
+              It looks like your recent order session has ended. Head back to the menu and place a new catering request.
+            </p>
+            <Link href="/menu">
+              <Button className="gap-2">
+                Browse Catering Menu <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
-  const allAllergens = Array.from(new Set(items.flatMap((i) => i.menuItem.allergens)));
+  const orderAllergens = Array.from(new Set(order.allergyAlerts));
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -48,13 +78,13 @@ export default function ConfirmationPage() {
             <CheckCircle className="w-9 h-9 text-green-600" />
           </div>
           <h1 className="font-heading text-3xl font-bold text-foreground mb-2">
-            Order Request Submitted!
+            Catering request received!
           </h1>
-          <p className="text-muted-foreground max-w-md mx-auto">
-            We&apos;ve received your catering request. Our team will review it and confirm within 24 hours.
+          <p className="text-muted-foreground max-w-lg mx-auto">
+            Your event order is now in LaCascia&apos;s catering queue. We&apos;ll review the details and call to confirm within 24 hours.
           </p>
           <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-mono text-sm font-semibold px-4 py-2 rounded-full mt-4">
-            Order #{orderNumber}
+            Order {order.orderNumber}
           </div>
         </div>
 
@@ -65,24 +95,22 @@ export default function ConfirmationPage() {
               <CardTitle className="font-heading text-base">Event Details</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-              {eventDetails.eventName && (
-                <div className="font-semibold text-foreground text-base">{eventDetails.eventName}</div>
-              )}
+              <div className="font-semibold text-foreground text-base">{order.eventDetails.eventName}</div>
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Calendar className="w-4 h-4 text-primary" />
-                <span>{formatDate(eventDetails.date || "")}</span>
+                <span>{formatDate(order.eventDetails.date)}</span>
               </div>
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Clock className="w-4 h-4 text-primary" />
-                <span>{formatTime(eventDetails.time || "")} · {eventDetails.serviceType === "delivery" ? "Delivery" : "Pickup"}</span>
+                <span>{formatTime(order.eventDetails.time)} · {order.eventDetails.serviceType === "delivery" ? "Delivery" : "Pickup"}</span>
               </div>
-              {eventDetails.serviceType === "delivery" && eventDetails.deliveryAddress && (
+              {order.eventDetails.serviceType === "delivery" && order.eventDetails.deliveryAddress && (
                 <div className="flex items-start gap-2 text-muted-foreground">
                   <MapPin className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
-                  <span>{eventDetails.deliveryAddress}</span>
+                  <span>{order.eventDetails.deliveryAddress}</span>
                 </div>
               )}
-              {eventDetails.serviceType === "pickup" && (
+              {order.eventDetails.serviceType === "pickup" && (
                 <div className="flex items-start gap-2 text-muted-foreground">
                   <MapPin className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
                   <span>326 Cambridge St., Burlington, MA</span>
@@ -90,7 +118,7 @@ export default function ConfirmationPage() {
               )}
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Users className="w-4 h-4 text-primary" />
-                <span>{eventDetails.guestCount} guests expected</span>
+                <span>{order.eventDetails.guestCount} guests expected</span>
               </div>
             </CardContent>
           </Card>
@@ -101,30 +129,30 @@ export default function ConfirmationPage() {
               <CardTitle className="font-heading text-base">Contact</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-              <div className="font-semibold text-foreground">{eventDetails.contactName}</div>
+              <div className="font-semibold text-foreground">{order.eventDetails.contactName}</div>
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Mail className="w-4 h-4 text-primary" />
-                <span>{eventDetails.contactEmail}</span>
+                <span>{order.eventDetails.contactEmail}</span>
               </div>
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Phone className="w-4 h-4 text-primary" />
-                <span>{eventDetails.contactPhone}</span>
+                <span>{order.eventDetails.contactPhone}</span>
               </div>
-              {allAllergens.length > 0 && (
+              {orderAllergens.length > 0 && (
                 <div>
                   <p className="text-xs text-muted-foreground mb-1.5">Allergens in order:</p>
                   <div className="flex flex-wrap gap-1">
-                    {allAllergens.map((a) => (
+                    {orderAllergens.map((a) => (
                       <Badge key={a} className="text-xs bg-amber-100 text-amber-800 border-amber-300">{a}</Badge>
                     ))}
                   </div>
                 </div>
               )}
-              {eventDetails.allergyNotes && (
+              {order.eventDetails.allergyNotes && (
                 <div className="pt-1">
                   <p className="text-xs text-muted-foreground mb-1">Allergy notes:</p>
                   <p className="text-xs text-foreground bg-amber-50 border border-amber-100 rounded p-2">
-                    {eventDetails.allergyNotes}
+                    {order.eventDetails.allergyNotes}
                   </p>
                 </div>
               )}
@@ -139,31 +167,27 @@ export default function ConfirmationPage() {
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {items.map((item) => {
-                const tray = item.menuItem.trays.find((t) => t.size === item.traySize);
-                if (!tray) return null;
-                return (
-                  <div key={`${item.menuItem.id}-${item.traySize}`} className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span className="text-xl">{item.menuItem.emoji}</span>
-                      <div>
-                        <div className="text-sm font-medium text-foreground">{item.menuItem.name}</div>
-                        <div className="text-xs text-muted-foreground">{tray.label} · {tray.servings} · Qty: {item.quantity}</div>
-                      </div>
+              {order.items.map((item) => (
+                <div key={`${item.menuItemId}-${item.traySize}`} className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xl">{emojiForItem(item.menuItemId)}</span>
+                    <div>
+                      <div className="text-sm font-medium text-foreground">{item.menuItemName}</div>
+                      <div className="text-xs text-muted-foreground">{item.trayLabel} · {item.servings} · Qty: {item.quantity}</div>
                     </div>
-                    <span className="font-semibold text-sm text-foreground">${(tray.price * item.quantity).toFixed(2)}</span>
                   </div>
-                );
-              })}
+                  <span className="font-semibold text-sm text-foreground">${(item.unitPrice * item.quantity).toFixed(2)}</span>
+                </div>
+              ))}
             </div>
 
             <Separator className="my-4" />
 
             <div className="space-y-1.5 text-sm">
-              <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>${subtotal.toFixed(2)}</span></div>
-              <div className="flex justify-between text-muted-foreground"><span>Tax (8%)</span><span>${tax.toFixed(2)}</span></div>
+              <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span>${order.subtotal.toFixed(2)}</span></div>
+              <div className="flex justify-between text-muted-foreground"><span>Tax (8%)</span><span>${order.tax.toFixed(2)}</span></div>
               <div className="flex justify-between font-bold text-foreground text-base pt-1">
-                <span>Estimated Total</span><span>${total.toFixed(2)}</span>
+                <span>Estimated Total</span><span>${order.total.toFixed(2)}</span>
               </div>
             </div>
           </CardContent>
@@ -176,7 +200,7 @@ export default function ConfirmationPage() {
             <div className="space-y-3">
               {[
                 { step: "1", text: "Our catering team reviews your request within 24 hours" },
-                { step: "2", text: `We'll call you at ${eventDetails.contactPhone || "your number"} to confirm the details — or call us at 781-272-5203` },
+                { step: "2", text: `We'll call you at ${order.eventDetails.contactPhone || "your number"} to confirm the details — or call us at 781-272-5203` },
                 { step: "3", text: "Your order enters our kitchen prep schedule 2 days before your event" },
                 { step: "4", text: "Everything is baked fresh the morning of your event at 326 Cambridge St., Burlington, MA" },
               ].map((s) => (
@@ -196,7 +220,7 @@ export default function ConfirmationPage() {
             <Printer className="w-4 h-4" /> Print Confirmation
           </Button>
           <Link href="/menu">
-            <Button className="gap-2" onClick={clearCart}>
+            <Button className="gap-2">
               Place Another Order <ArrowRight className="w-4 h-4" />
             </Button>
           </Link>

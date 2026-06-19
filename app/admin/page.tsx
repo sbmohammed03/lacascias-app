@@ -161,9 +161,39 @@ export default function AdminDashboard() {
     (o) => !["completed", "cancelled"].includes(o.status)
   );
   const alertOrders = active.filter((o) => o.allergyAlerts.length > 0);
-  const totalRevenue = orders
-    .filter((o) => o.status !== "cancelled")
+
+  const today = new Date();
+  const todayKey = today.toISOString().split("T")[0];
+  const todayOrders = orders.filter(
+    (o) => o.eventDetails.date === todayKey
+  );
+
+  const oneWeekAgo = new Date();
+  oneWeekAgo.setDate(today.getDate() - 7);
+
+  const weeklyRevenue = orders
+    .filter((o) => new Date(o.createdAt) >= oneWeekAgo && o.status !== "cancelled")
     .reduce((sum, o) => sum + o.total, 0);
+
+  const contactCounts = orders.reduce((acc, o) => {
+    acc[o.eventDetails.contactName] = (acc[o.eventDetails.contactName] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+
+  const repeatCustomers = Object.values(contactCounts).filter(
+    (count) => count > 1
+  ).length;
+
+  const itemTotals = orders.reduce((acc, o) => {
+    o.items.forEach((item) => {
+      acc[item.menuItemName] = (acc[item.menuItemName] || 0) + item.quantity;
+    });
+    return acc;
+  }, {} as Record<string, number>);
+
+  const popularItems = Object.entries(itemTotals)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4);
 
   const stats = [
     {
@@ -173,22 +203,22 @@ export default function AdminDashboard() {
       color: "text-blue-600 bg-blue-100",
     },
     {
-      label: "Allergy Alerts",
-      value: alertOrders.length,
-      icon: AlertCircle,
-      color: "text-amber-600 bg-amber-100",
+      label: "Today's Orders",
+      value: todayOrders.length,
+      icon: Clock,
+      color: "text-orange-600 bg-orange-100",
     },
     {
-      label: "Total Revenue",
-      value: `$${totalRevenue.toFixed(0)}`,
+      label: "Weekly Revenue",
+      value: `$${weeklyRevenue.toFixed(0)}`,
       icon: TrendingUp,
       color: "text-green-600 bg-green-100",
     },
     {
-      label: "Pending Review",
-      value: orders.filter((o) => o.status === "pending").length,
-      icon: Clock,
-      color: "text-orange-600 bg-orange-100",
+      label: "Repeat Customers",
+      value: repeatCustomers,
+      icon: Users,
+      color: "text-violet-600 bg-violet-100",
     },
   ];
 
@@ -214,7 +244,7 @@ export default function AdminDashboard() {
           Good morning, LaCascia&apos;s 👋
         </h1>
         <p className="text-muted-foreground text-sm mt-1">
-          Here&apos;s what&apos;s happening with your catering orders.
+          New catering requests move here automatically, giving your team a single place to review orders, confirm details, and get the kitchen started.
         </p>
       </div>
 
@@ -328,6 +358,26 @@ export default function AdminDashboard() {
               </CardContent>
             </Card>
           )}
+
+          <Card className="border-border">
+            <CardHeader className="pb-3">
+              <CardTitle className="font-heading text-base">
+                Popular Items
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {popularItems.length > 0 ? (
+                popularItems.map(([name, qty]) => (
+                  <div key={name} className="flex items-center justify-between text-sm text-muted-foreground">
+                    <span>{name}</span>
+                    <span className="font-semibold text-foreground">{qty} trays</span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">No item data yet.</p>
+              )}
+            </CardContent>
+          </Card>
 
           {/* Quick links */}
           <Card className="border-border">

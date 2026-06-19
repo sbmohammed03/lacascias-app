@@ -8,21 +8,21 @@ import { categoryMeta } from "@/lib/data";
 const features = [
   {
     icon: Heart,
-    title: "Made Fresh Every Day",
+    title: "Simplify catering orders",
     description:
-      "Everything is baked in-house each morning — pastries, breads, and party trays prepared with the same care since 1924.",
+      "Keep every request in one place so your bakery team stops tracking catering by phone and sticky notes.",
   },
   {
     icon: Users,
-    title: "Any Occasion, Any Size",
+    title: "Built for real events",
     description:
-      "Family gatherings, office lunches, weddings, birthday parties — we've been feeding Burlington for 100 years.",
+      "From bridal showers to office lunches, the platform supports guest counts, delivery notes, and allergy details.",
   },
   {
     icon: Clock,
-    title: "Pickup or Delivery",
+    title: "Prep-ready kitchen flow",
     description:
-      "Order ahead and pick up at 326 Cambridge St., or ask about delivery to your venue.",
+      "Orders move from customer checkout to admin review to kitchen prep, making every event easier to manage.",
   },
 ];
 
@@ -97,9 +97,7 @@ export default function HomePage() {
             </h1>
             <p className="text-lg text-muted-foreground mb-8 leading-relaxed max-w-xl">
               LaCascia&apos;s has been a Burlington institution for 100 years.
-              From fresh-baked pastries and party trays to custom celebration
-              cakes — let us bring the taste of our family&apos;s kitchen to
-              your next event.
+              Order catering online, manage event details without phone tag, and let our kitchen handle the rest.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <Link href="/menu">
@@ -136,6 +134,47 @@ export default function HomePage() {
                 48hr notice for catering
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Demo pathway */}
+      <section className="py-14 bg-secondary/50 border-y border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-10">
+            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">
+              See the process in action
+            </p>
+            <h2 className="font-heading text-3xl font-bold text-foreground mb-3">
+              From customer order to kitchen prep
+            </h2>
+            <p className="text-muted-foreground max-w-2xl mx-auto">
+              Start with a catering request, then show the bakery dashboard and kitchen prep screen to highlight how every event is coordinated.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              {
+                title: "1. Place a catering order",
+                description:
+                  "Customers choose trays, enter guest counts, allergies, and pickup or delivery details.",
+              },
+              {
+                title: "2. Review in the bakery dashboard",
+                description:
+                  "The admin side surfaces new orders, revenue, and kitchen-ready notes instantly.",
+              },
+              {
+                title: "3. Prep and complete the order",
+                description:
+                  "The kitchen screen helps staff track each tray, allergens, and order progress.",
+              },
+            ].map((item) => (
+              <div key={item.title} className="rounded-3xl border border-border bg-card p-6 text-sm">
+                <div className="font-semibold text-foreground mb-3">{item.title}</div>
+                <p className="text-muted-foreground leading-relaxed">{item.description}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>

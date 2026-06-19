@@ -23,6 +23,7 @@ type OrdersContextType = {
 const OrdersContext = createContext<OrdersContextType | null>(null);
 
 const STORAGE_KEY = "lacascias_live_orders";
+const RECENT_ORDER_KEY = "lacascias_recent_order";
 
 export function OrdersProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<Order[]>(mockOrders);
@@ -39,6 +40,11 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
         setOrders(mockOrders);
       }
     }
+
+    const savedRecent = localStorage.getItem(RECENT_ORDER_KEY);
+    if (savedRecent) {
+      setRecentOrderId(savedRecent);
+    }
   }, []);
 
   const addOrder = useCallback((order: Order) => {
@@ -50,6 +56,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       return updated;
     });
     setRecentOrderId(order.id);
+    localStorage.setItem(RECENT_ORDER_KEY, order.id);
   }, []);
 
   const removeOrder = useCallback((orderId: string) => {
@@ -72,6 +79,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
 
   const clearRecentOrderId = useCallback(() => {
     setRecentOrderId(null);
+    localStorage.removeItem(RECENT_ORDER_KEY);
   }, []);
 
   return (

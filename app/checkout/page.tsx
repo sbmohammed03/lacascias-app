@@ -37,18 +37,22 @@ export default function CheckoutPage() {
   const { addOrder } = useOrders();
   const { addToast } = useToast();
 
-  const [serviceType, setServiceType] = useState<ServiceType>("pickup");
+  const [serviceType, setServiceType] = useState<ServiceType>(
+    eventDetails.serviceType || "pickup"
+  );
   const [form, setForm] = useState({
-    eventName: "",
-    date: "",
-    time: "10:00",
-    guestCount: "",
-    contactName: "",
-    contactEmail: "",
-    contactPhone: "",
-    deliveryAddress: "",
-    allergyNotes: "",
-    specialNotes: "",
+    eventName: eventDetails.eventName || "",
+    date: eventDetails.date || "",
+    time: eventDetails.time || "10:00",
+    guestCount: eventDetails.guestCount
+      ? String(eventDetails.guestCount)
+      : "",
+    contactName: eventDetails.contactName || "",
+    contactEmail: eventDetails.contactEmail || "",
+    contactPhone: eventDetails.contactPhone || "",
+    deliveryAddress: eventDetails.deliveryAddress || "",
+    allergyNotes: eventDetails.allergyNotes || "",
+    specialNotes: eventDetails.specialNotes || "",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -275,17 +279,13 @@ export default function CheckoutPage() {
                   />
                   {errors.guestCount && <p className="text-xs text-destructive mt-1">{errors.guestCount}</p>}
                 </div>
-              </CardContent>
-            </Card>
+          <p className="text-xs text-muted-foreground">
+            Orders must be scheduled at least 48 hours in advance for best service.
+          </p>
 
-            {/* Service Type */}
-            <Card className="border-border">
-              <CardHeader className="pb-3">
-                <CardTitle className="font-heading text-lg">Pickup or Delivery?</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-3 mb-4">
+                <div className="grid grid-cols-2 gap-4">
                   <button
+                    type="button"
                     onClick={() => setServiceType("pickup")}
                     className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
                       serviceType === "pickup"
